@@ -1,0 +1,139 @@
+:root {
+  --sidebar-width: 260px;
+  --primary-navy: #0f2942;
+  --primary-accent: #1d6fa5;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #f4f6f9;
+  color: #1e293b;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  background: linear-gradient(180deg, #0f2942 0%, #163a5c 100%);
+  color: #e2e8f0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 1030;
+}
+
+.sidebar-brand {
+  padding: 1.25rem 1.25rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-nav .nav-link {
+  color: #cbd5e1;
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.sidebar-nav .nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.sidebar-nav .nav-link.active {
+  background-color: #1d6fa5;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.main-content-wrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.top-navbar {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.stat-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(15, 41, 66, 0.08);
+}
+
+.stat-icon-box {
+  width: 46px;
+  height: 46px;
+  border-radius: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.card-clean {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.table > :not(caption) > * > * {
+  vertical-align: middle;
+}
+
+.login-backdrop {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f2942 0%, #1d6fa5 100%);
+}
+
+@media (max-width: 991.98px) {
+  .sidebar-desktop {
+    display: none !important;
+  }
+}
+
+@media print {
+  .no-print,
+  .sidebar,
+  .top-navbar,
+  .btn,
+  .nav-tabs,
+  .toast-container {
+    display: none !important;
+  }
+
+  .main-content-wrapper {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .card-clean {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+}
