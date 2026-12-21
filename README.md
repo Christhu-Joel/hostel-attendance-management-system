@@ -18,7 +18,7 @@ A responsive web-based Hostel Attendance Management System built for **Warden-on
 ## Setup Instructions
 
 ### 1. Database Setup (MySQL 8)
-Update `backend/.env` with your MySQL credentials (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `AUTH_SECRET`) and initial Warden credentials (`DEFAULT_WARDEN_NAME`, `DEFAULT_WARDEN_EMAIL`, `DEFAULT_WARDEN_PASSWORD`). Never commit `.env` files. For automatic MySQL startup set `MYSQL_SERVICE` (Windows service name) or `MYSQL_BIN` (path to `mysqld.exe`).
+Update `backend/.env` with your MySQL credentials (`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `AUTH_SECRET`) and initial Warden credentials (`DEFAULT_WARDEN_NAME`, `DEFAULT_WARDEN_EMAIL`, `DEFAULT_WARDEN_PASSWORD`). Never commit `.env` files. Start MySQL manually before running the backend.
 
 The schema is applied automatically on every backend start. To initialize manually, run `npm run db:init`.
 
@@ -28,7 +28,7 @@ cd backend
 npm install
 npm run dev
 ```
-`npm run dev` starts MySQL if needed, configures the database, and launches the backend with nodemon at `http://localhost:5000`. Use `npm run dev:server` to skip the MySQL startup check.
+`npm run dev` checks MySQL, waits up to `MYSQL_START_TIMEOUT_MS` (default 30s) for manual startup, configures the database, and launches the backend with nodemon at `http://localhost:5000`. Use `npm run dev:server` to skip the MySQL readiness check.
 
 ### 3. Frontend Setup
 ```bash

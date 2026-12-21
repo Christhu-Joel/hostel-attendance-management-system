@@ -67,12 +67,21 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
+function formatDatabaseError(err) {
+  const message = err.message || String(err);
+  if (!Array.isArray(err.errors) || err.errors.length === 0) return message;
+  const details = err.errors
+    .map((cause) => `${cause.code || cause.errno || 'ERROR'}: ${cause.message || cause}`)
+    .join('; ');
+  return `${message}: ${details}`;
+}
+
 async function startServer() {
   try {
     await initDatabase();
     console.log(`MySQL database '${process.env.DB_NAME || 'hostel_attendance'}' configured.`);
   } catch (err) {
-    console.error(`FATAL: MySQL database configuration failed: ${err.message || err}`);
+    console.error(`FATAL: MySQL database configuration failed: ${formatDatabaseError(err)}`);
     process.exit(1);
   }
 

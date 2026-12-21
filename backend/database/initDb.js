@@ -44,6 +44,25 @@ async function archiveLegacySchema(connection, dbName) {
   console.log(`Legacy tables archived in '${archiveName}'.`);
 }
 
+async function connectWithRetry(config) {
+  const attempts = Math.max(1, Number(process.env.DB_CONNECT_ATTEMPTS || 5));
+  const delayMs = Math.max(0, Number(process.env.DB_CONNECT_RETRY_DELAY_MS || 1000));
+  let lastError;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await mysql.createConnection(config);
+    } catch (err) {
+      lastError = err;
+      if (attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+
+  throw lastError;
+}
+
 /**
  * Initializes the MySQL schema and seeds the initial Warden account
  * and active academic year if none exist.
@@ -53,8 +72,8 @@ async function initDatabase() {
   const dbName = process.env.DB_NAME || 'hostel_attendance';
   const schemaSql = fs.readFileSync(schemaPath, 'utf8').replaceAll('hostel_attendance', dbName);
 
-  const connection = await mysql.createConnection({
-    host: process.env.DB_HOST || 'localhost',
+  const connection = await connectWithRetry({
+    host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
