@@ -33,12 +33,13 @@ async function findActive(connection = pool) {
 }
 
 async function create({ name, start_date, end_date, status }, connection = pool) {
-  const [result] = await connection.query(
+  const [rows] = await connection.query(
     `INSERT INTO academic_years (name, start_date, end_date, status)
-     VALUES (?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?)
+     RETURNING id`,
     [name, start_date, end_date, status]
   );
-  return result.insertId;
+  return rows[0].id;
 }
 
 async function update(id, { name, start_date, end_date }, connection = pool) {

@@ -46,7 +46,7 @@ async function findAll({ search = '', roomId = '', academicYearId = '', status =
 }
 
 async function findById(id, connection = pool, { forUpdate = false } = {}) {
-  const lockSql = forUpdate ? 'FOR UPDATE' : '';
+  const lockSql = forUpdate ? 'FOR UPDATE OF s' : '';
   const [rows] = await connection.query(
     `SELECT s.id, s.register_number, s.name, s.gender, s.date_of_birth,
             s.phone, s.parent_name, s.parent_contact,
@@ -82,12 +82,13 @@ async function findAllocationHistory(studentId) {
 }
 
 async function create(data, connection = pool) {
-  const [result] = await connection.query(
+  const [rows] = await connection.query(
     `INSERT INTO students (
        register_number, name, gender, date_of_birth, phone,
        parent_name, parent_contact, department, course, year_of_study,
        academic_year_id, current_room_id, admission_date, status
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id`,
     [
       data.register_number,
       data.name,
@@ -105,7 +106,7 @@ async function create(data, connection = pool) {
       data.status
     ]
   );
-  return result.insertId;
+  return rows[0].id;
 }
 
 async function update(id, data, connection = pool) {
@@ -155,13 +156,14 @@ async function createAllocation(
   { student_id, room_id, academic_year_id, assigned_by, allocation_type, remarks = null },
   connection = pool
 ) {
-  const [result] = await connection.query(
+  const [rows] = await connection.query(
     `INSERT INTO student_room_allocations
        (student_id, room_id, academic_year_id, assigned_by, allocation_type, remarks, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, 1)`,
+     VALUES (?, ?, ?, ?, ?, ?, 1)
+     RETURNING id`,
     [student_id, room_id, academic_year_id, assigned_by, allocation_type, remarks]
   );
-  return result.insertId;
+  return rows[0].id;
 }
 
 async function countReferences(studentId, connection = pool) {

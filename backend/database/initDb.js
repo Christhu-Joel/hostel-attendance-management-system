@@ -1,47 +1,50 @@
 const fs = require('fs');
 const path = require('path');
-const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
+const { Client } = require('pg');
+
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
+const { getDbConfig } = require('../src/config/db');
+
 function quoteIdentifier(value) {
-  return `\`${String(value).replace(/`/g, '``')}\``;
+  return `"${String(value).replace(/"/g, '""')}"`;
 }
 
-async function hasLegacySchema(connection, dbName) {
-  const [columns] = await connection.query(
-    `SELECT COLUMN_NAME AS columnName FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'academic_years'`,
-    [dbName]
+async function hasLegacySchema(client, schemaName) {
+  const { rows } = await client.query(
+    `SELECT column_name FROM information_schema.columns
+     WHERE table_schema = $1 AND table_name = 'academic_years'`,
+    [schemaName]
   );
 
-  if (columns.length === 0) return false;
+  if (rows.length === 0) return false;
 
-  const names = new Set(columns.map((row) => row.columnName));
+  const names = new Set(rows.map((row) => row.column_name));
   return !names.has('name') || !names.has('status');
 }
 
-async function archiveLegacySchema(connection, dbName) {
-  const [tables] = await connection.query(
-    `SELECT TABLE_NAME AS tableName FROM information_schema.TABLES
-     WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
-    [dbName]
+async function archiveLegacySchema(client, schemaName) {
+  const { rows } = await client.query(
+    `SELECT table_name FROM information_schema.tables
+     WHERE table_schema = $1 AND table_type = 'BASE TABLE'`,
+    [schemaName]
   );
 
-  if (tables.length === 0) return;
+  if (rows.length === 0) return;
 
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  const archiveName = `${dbName}_legacy_${stamp}`;
-  await connection.query(`CREATE DATABASE IF NOT EXISTS ${quoteIdentifier(archiveName)}`);
+  const archiveName = `${schemaName}_legacy_${stamp}`;
+  await client.query(`CREATE SCHEMA IF NOT EXISTS ${quoteIdentifier(archiveName)}`);
 
-  for (const { tableName } of tables) {
-    await connection.query(
-      `RENAME TABLE ${quoteIdentifier(dbName)}.${quoteIdentifier(tableName)}
-       TO ${quoteIdentifier(archiveName)}.${quoteIdentifier(tableName)}`
+  for (const { table_name: tableName } of rows) {
+    await client.query(
+      `ALTER TABLE ${quoteIdentifier(schemaName)}.${quoteIdentifier(tableName)}
+       SET SCHEMA ${quoteIdentifier(archiveName)}`
     );
   }
 
-  console.log(`Legacy tables archived in '${archiveName}'.`);
+  console.log(`Legacy tables archived in schema '${archiveName}'.`);
 }
 
 async function connectWithRetry(config) {
@@ -50,10 +53,13 @@ async function connectWithRetry(config) {
   let lastError;
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const client = new Client(config);
     try {
-      return await mysql.createConnection(config);
+      await client.connect();
+      return client;
     } catch (err) {
       lastError = err;
+      await client.end().catch(() => {});
       if (attempt < attempts) {
         await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
@@ -63,33 +69,26 @@ async function connectWithRetry(config) {
   throw lastError;
 }
 
-/**
- * Initializes the MySQL schema and seeds the initial Warden account
- * and active academic year if none exist.
- */
 async function initDatabase() {
   const schemaPath = path.join(__dirname, 'schema.sql');
-  const dbName = process.env.DB_NAME || 'hostel_attendance';
-  const schemaSql = fs.readFileSync(schemaPath, 'utf8').replaceAll('hostel_attendance', dbName);
-
-  const connection = await connectWithRetry({
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    multipleStatements: true
-  });
+  const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+  const schemaName = process.env.DB_SCHEMA || 'public';
+  const connection = await connectWithRetry(getDbConfig());
 
   try {
-    if (await hasLegacySchema(connection, dbName)) {
-      await archiveLegacySchema(connection, dbName);
+    if (schemaName !== 'public') {
+      await clientQuery(connection, `CREATE SCHEMA IF NOT EXISTS ${quoteIdentifier(schemaName)}`);
+    }
+    await clientQuery(connection, `SET search_path TO ${quoteIdentifier(schemaName)}`);
+
+    if (await hasLegacySchema(connection, schemaName)) {
+      await archiveLegacySchema(connection, schemaName);
     }
 
     console.log('Executing schema.sql...');
-    await connection.query(schemaSql);
-    await connection.changeUser({ database: dbName });
+    await clientQuery(connection, schemaSql);
 
-    const [wardens] = await connection.query('SELECT id, email FROM wardens LIMIT 1');
+    const { rows: wardens } = await clientQuery(connection, 'SELECT id, email FROM wardens LIMIT 1');
     if (wardens.length === 0) {
       const defaultName = process.env.DEFAULT_WARDEN_NAME || 'Chief Hostel Warden';
       const defaultEmail = process.env.DEFAULT_WARDEN_EMAIL;
@@ -99,8 +98,9 @@ async function initDatabase() {
       }
       const passwordHash = await bcrypt.hash(defaultPassword, 12);
 
-      await connection.query(
-        'INSERT INTO wardens (name, email, password_hash) VALUES (?, ?, ?)',
+      await clientQuery(
+        connection,
+        'INSERT INTO wardens (name, email, password_hash) VALUES ($1, $2, $3)',
         [defaultName, defaultEmail, passwordHash]
       );
       console.log(`Seeded initial Warden account: ${defaultEmail}`);
@@ -108,9 +108,10 @@ async function initDatabase() {
       console.log(`Warden account already exists: ${wardens[0].email}`);
     }
 
-    const [years] = await connection.query('SELECT id, name FROM academic_years LIMIT 1');
+    const { rows: years } = await clientQuery(connection, 'SELECT id, name FROM academic_years LIMIT 1');
     if (years.length === 0) {
-      await connection.query(
+      await clientQuery(
+        connection,
         `INSERT INTO academic_years (name, start_date, end_date, status)
          VALUES ('2026-2027', '2026-06-01', '2027-05-31', 'ACTIVE')`
       );
@@ -123,6 +124,10 @@ async function initDatabase() {
   } finally {
     await connection.end();
   }
+}
+
+async function clientQuery(client, sql, values) {
+  return values === undefined ? client.query(sql) : client.query(sql, values);
 }
 
 if (require.main === module) {

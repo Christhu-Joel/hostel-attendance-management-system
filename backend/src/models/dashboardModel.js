@@ -40,12 +40,12 @@ async function getDashboardStats(todayDate) {
   );
 
   const [dailyTrends] = await pool.query(
-    `SELECT DATE_FORMAT(a.attendance_date, '%Y-%m-%d') AS date,
+    `SELECT TO_CHAR(a.attendance_date, 'YYYY-MM-DD') AS date,
             SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) AS present,
             SUM(CASE WHEN a.status = 'ABSENT' THEN 1 ELSE 0 END) AS absent,
             COUNT(*) AS total
      FROM attendance a
-     WHERE a.attendance_date >= DATE_SUB(?, INTERVAL 13 DAY)
+     WHERE a.attendance_date >= (?::date - INTERVAL '13 days')
        AND a.attendance_date <= ?
      GROUP BY a.attendance_date
      ORDER BY a.attendance_date ASC`,
@@ -53,14 +53,14 @@ async function getDashboardStats(todayDate) {
   );
 
   const [monthlyAttendance] = await pool.query(
-    `SELECT DATE_FORMAT(a.attendance_date, '%Y-%m') AS month,
-            DATE_FORMAT(a.attendance_date, '%b %Y') AS label,
+    `SELECT TO_CHAR(a.attendance_date, 'YYYY-MM') AS month,
+            TO_CHAR(a.attendance_date, 'Mon YYYY') AS label,
             SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) AS present,
             SUM(CASE WHEN a.status = 'ABSENT' THEN 1 ELSE 0 END) AS absent,
             COUNT(*) AS total
      FROM attendance a
-     WHERE a.attendance_date >= DATE_SUB(?, INTERVAL 11 MONTH)
-     GROUP BY DATE_FORMAT(a.attendance_date, '%Y-%m'), DATE_FORMAT(a.attendance_date, '%b %Y')
+     WHERE a.attendance_date >= (?::date - INTERVAL '11 months')
+     GROUP BY TO_CHAR(a.attendance_date, 'YYYY-MM'), TO_CHAR(a.attendance_date, 'Mon YYYY')
      ORDER BY month ASC`,
     [todayDate]
   );

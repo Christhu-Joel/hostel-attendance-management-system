@@ -78,7 +78,7 @@ async function insertBulk(records, connection = pool) {
 }
 
 async function findById(id, connection = pool, { forUpdate = false } = {}) {
-  const lockSql = forUpdate ? 'FOR UPDATE' : '';
+  const lockSql = forUpdate ? 'FOR UPDATE OF a' : '';
   const [rows] = await connection.query(
     `SELECT a.*, s.register_number, s.name AS student_name,
             r.room_number, r.block AS room_block,

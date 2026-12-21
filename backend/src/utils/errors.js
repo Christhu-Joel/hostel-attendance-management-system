@@ -30,17 +30,24 @@ function errorHandler(err, req, res, next) {
     return res.status(err.statusCode).json(payload);
   }
 
-  if (err && err.code === 'ER_DUP_ENTRY') {
+  if (err && err.code === '23505') {
     return res.status(409).json({
       success: false,
       message: 'A record with the same unique identifier already exists.'
     });
   }
 
-  if (err && (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED')) {
+  if (err && err.code === '23503') {
     return res.status(409).json({
       success: false,
       message: 'Operation blocked because historical records reference this item.'
+    });
+  }
+
+  if (err && err.code === '23514') {
+    return res.status(400).json({
+      success: false,
+      message: 'The submitted value violates a database validation rule.'
     });
   }
 

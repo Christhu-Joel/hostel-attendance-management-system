@@ -92,12 +92,13 @@ async function findAllocationHistory(roomId) {
 }
 
 async function create({ room_number, block, floor, room_type, total_capacity, status }) {
-  const [result] = await pool.query(
+  const [rows] = await pool.query(
     `INSERT INTO rooms (room_number, block, floor, room_type, total_capacity, current_occupancy, status)
-     VALUES (?, ?, ?, ?, ?, 0, ?)`,
+     VALUES (?, ?, ?, ?, ?, 0, ?)
+     RETURNING id`,
     [room_number, block, floor, room_type, total_capacity, status]
   );
-  return result.insertId;
+  return rows[0].id;
 }
 
 async function update(id, { room_number, block, floor, room_type, total_capacity, status }, connection = pool) {

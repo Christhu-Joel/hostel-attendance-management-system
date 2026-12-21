@@ -42,7 +42,7 @@ async function getAttendanceBreakdown(filters, forcedStatus = null) {
   }
 
   const [rows] = await pool.query(
-    `SELECT a.id, DATE_FORMAT(a.attendance_date, '%Y-%m-%d') AS attendance_date,
+    `SELECT a.id, TO_CHAR(a.attendance_date, 'YYYY-MM-DD') AS attendance_date,
             a.status, a.remarks,
             s.id AS student_id, s.register_number, s.name AS student_name, s.department,
             r.room_number, r.block AS room_block,
@@ -63,15 +63,15 @@ async function getAttendanceBreakdown(filters, forcedStatus = null) {
 async function getDateGroupedReport(filters, mode = 'daily') {
   const { whereClause, params } = buildAttendanceFilter(filters);
 
-  let groupExpr = "DATE_FORMAT(a.attendance_date, '%Y-%m-%d')";
-  let labelExpr = "DATE_FORMAT(a.attendance_date, '%Y-%m-%d')";
+  let groupExpr = "TO_CHAR(a.attendance_date, 'YYYY-MM-DD')";
+  let labelExpr = "TO_CHAR(a.attendance_date, 'YYYY-MM-DD')";
 
   if (mode === 'weekly') {
-    groupExpr = "DATE_FORMAT(a.attendance_date, '%x-W%v')";
-    labelExpr = "CONCAT('Week ', DATE_FORMAT(a.attendance_date, '%v (%x)'))";
+    groupExpr = "TO_CHAR(a.attendance_date, 'IYYY-\"W\"IW')";
+    labelExpr = "CONCAT('Week ', TO_CHAR(a.attendance_date, 'IW'), ' (', TO_CHAR(a.attendance_date, 'IYYY'), ')')";
   } else if (mode === 'monthly') {
-    groupExpr = "DATE_FORMAT(a.attendance_date, '%Y-%m')";
-    labelExpr = "DATE_FORMAT(a.attendance_date, '%b %Y')";
+    groupExpr = "TO_CHAR(a.attendance_date, 'YYYY-MM')";
+    labelExpr = "TO_CHAR(a.attendance_date, 'Mon YYYY')";
   }
 
   const [rows] = await pool.query(
@@ -81,7 +81,7 @@ async function getDateGroupedReport(filters, mode = 'daily') {
             SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) AS present_count,
             SUM(CASE WHEN a.status = 'ABSENT' THEN 1 ELSE 0 END) AS absent_count,
             ROUND(
-              (SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) / COUNT(*)) * 100,
+              (SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(*), 0)) * 100,
               2
             ) AS attendance_percentage
      FROM attendance a
@@ -102,7 +102,7 @@ async function getAcademicYearReport(filters) {
             SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) AS present_count,
             SUM(CASE WHEN a.status = 'ABSENT' THEN 1 ELSE 0 END) AS absent_count,
             CASE WHEN COUNT(a.id) > 0
-              THEN ROUND((SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) / COUNT(a.id)) * 100, 2)
+              THEN ROUND((SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(a.id), 0)) * 100, 2)
               ELSE 0
             END AS attendance_percentage
      FROM academic_years ay
@@ -159,7 +159,7 @@ async function getStudentWiseReport(filters) {
             SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) AS present_days,
             SUM(CASE WHEN a.status = 'ABSENT' THEN 1 ELSE 0 END) AS absent_days,
             CASE WHEN COUNT(a.id) > 0
-              THEN ROUND((SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) / COUNT(a.id)) * 100, 2)
+              THEN ROUND((SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(a.id), 0)) * 100, 2)
               ELSE 0
             END AS attendance_percentage
      FROM students s
@@ -204,7 +204,7 @@ async function getRoomWiseReport(filters) {
             SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) AS present_count,
             SUM(CASE WHEN a.status = 'ABSENT' THEN 1 ELSE 0 END) AS absent_count,
             CASE WHEN COUNT(a.id) > 0
-              THEN ROUND((SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END) / COUNT(a.id)) * 100, 2)
+              THEN ROUND((SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(a.id), 0)) * 100, 2)
               ELSE 0
             END AS attendance_percentage
      FROM rooms r
@@ -226,7 +226,7 @@ async function getRoomOccupancyReport(filters) {
             r.total_capacity, r.current_occupancy,
             (r.total_capacity - r.current_occupancy) AS available_beds,
             r.status,
-            ROUND((r.current_occupancy / r.total_capacity) * 100, 2) AS occupancy_percentage
+            ROUND((r.current_occupancy::numeric / NULLIF(r.total_capacity, 0)) * 100, 2) AS occupancy_percentage
      FROM rooms r
      ${roomWhere}
      ORDER BY r.block ASC, r.floor ASC, r.room_number ASC`,
