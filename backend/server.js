@@ -54,7 +54,7 @@ app.use('/api', (req, res, next) => {
   }
   return res.status(503).json({
     success: false,
-    message: 'Database is initializing. Start PostgreSQL if needed and try again shortly.'
+    message: 'Database is initializing. Check DATABASE_URL/Supabase and Render logs, then try again shortly.'
   });
 });
 
