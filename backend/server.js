@@ -76,6 +76,8 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+
+
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/academic-years', academicYearRoutes);
